@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SDR Studio — Generador de Dossieres</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --v:#1A3D1F;--v2:#2D6E35;--lima:#4CCB5A;--lp:#D4F5D8;
+  --crema:#F7F5F0;--gc:#E8E6E1;--gris:#9A9590;--txt:#1A1A18;
+  --ff:'Playfair Display',Georgia,serif;--fb:'DM Sans',system-ui,sans-serif;
+}
+html,body{min-height:100%;font-family:var(--fb);background:var(--crema);color:var(--txt)}
+
+/* NAV */
+.nav{background:var(--v);height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,.3)}
+.logo{display:flex;align-items:center;gap:10px}
+.lm{width:30px;height:30px;background:var(--lima);border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.lm-r{font-family:var(--ff);font-size:12px;font-weight:900;color:var(--v);line-height:1}
+.lm-s{font-size:6px;font-weight:600;color:var(--v)}
+.lt{font-size:13px;font-weight:600;color:#fff;line-height:1.2}
+.lt span{display:block;font-size:9px;color:rgba(255,255,255,.4);letter-spacing:.08em;text-transform:uppercase;font-weight:400}
+.badge{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--lima);padding:3px 9px;border:1px solid rgba(76,203,90,.3);border-radius:2px}
+
+/* LAYOUT */
+.app{display:grid;grid-template-columns:420px 1fr;min-height:calc(100vh - 54px)}
+
+/* PANEL IZQUIERDO */
+.panel-left{background:#fff;border-right:1px solid var(--gc);overflow-y:auto;height:calc(100vh - 54px);position:sticky;top:54px}
+.form-inner{padding:28px}
+.form-title{font-family:var(--ff);font-size:22px;font-weight:900;color:var(--v);margin-bottom:4px}
+.form-sub{font-size:12px;color:var(--gris);margin-bottom:24px;line-height:1.6}
+
+.section{margin-bottom:18px;border:1px solid var(--gc);border-radius:6px;overflow:hidden}
+.section-head{background:var(--v);padding:9px 15px;display:flex;align-items:center;gap:8px}
+.section-num{width:18px;height:18px;border-radius:50%;background:var(--lima);color:var(--v);font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.section-title{font-size:11px;font-weight:600;color:#fff;letter-spacing:.05em;text-transform:uppercase}
+.section-body{padding:14px}
+
+.flabel{display:block;font-size:10px;font-weight:600;color:var(--gris);letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px;margin-top:10px}
+.flabel:first-child{margin-top:0}
+.fi,.fta{font-family:var(--fb);font-size:13px;color:var(--txt);background:var(--crema);border:1.5px solid var(--gc);border-radius:4px;padding:9px 11px;width:100%;outline:none;transition:border-color .2s}
+.fi:focus,.fta:focus{border-color:var(--lima);background:#fff}
+.fta{resize:vertical;min-height:64px;line-height:1.5}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.budget{display:flex;align-items:center;gap:10px;background:var(--lp);border:1.5px solid rgba(76,203,90,.3);border-radius:4px;padding:12px 14px;margin-bottom:4px}
+.budget-label{font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--v2);margin-bottom:3px}
+.budget-input{font-family:var(--ff);font-size:20px;font-weight:900;color:var(--v);background:transparent;border:none;outline:none;width:100%}
+.budget-input::placeholder{color:rgba(26,61,31,.3)}
+.budget-hint{font-size:10px;color:var(--v2);opacity:.6}
+
+.btn-gen{width:100%;background:var(--v);color:#fff;border:none;padding:13px;border-radius:4px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;font-family:var(--fb);transition:background .2s;margin-top:6px}
+.btn-gen:hover:not(:disabled){background:var(--v2)}
+.btn-gen:disabled{opacity:.5;cursor:not-allowed}
+.btn-gen.lima{background:var(--lima);color:var(--v)}
+.btn-gen.lima:hover:not(:disabled){background:#3db848}
+
+/* LOG */
+.log-area{background:var(--v);border-radius:5px;padding:14px;min-height:100px;display:flex;flex-direction:column;gap:5px;margin-top:12px}
+.log-line{display:flex;align-items:flex-start;gap:7px;font-size:11px;color:rgba(255,255,255,.55);font-family:monospace;line-height:1.5}
+.log-dot{width:5px;height:5px;border-radius:50%;background:var(--lima);flex-shrink:0;margin-top:5px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.prog{height:3px;background:var(--gc);border-radius:2px;margin-bottom:10px}
+.prog-bar{height:100%;background:var(--lima);border-radius:2px;transition:width .5s ease;width:0%}
+
+/* PANEL DERECHO — PREVIEW */
+.panel-right{padding:28px;overflow-y:auto;height:calc(100vh - 54px);background:var(--crema)}
+.preview-label{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--gris);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.preview-label::before{content:'';display:block;width:14px;height:1px;background:var(--gris)}
+
+.preview-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60%;gap:16px;text-align:center}
+.preview-empty-icon{width:64px;height:64px;background:var(--v);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--ff);font-size:28px;font-weight:900;color:var(--lima)}
+.preview-empty-text{font-size:13px;color:var(--gris);line-height:1.6;max-width:300px}
+
+.dossier-preview{background:#fff;border-radius:6px;border:1px solid var(--gc);overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+
+/* DOWNLOAD ACTIONS */
+.actions{display:flex;gap:10px;margin-bottom:16px}
+.btn-dl{flex:1;padding:11px;border:none;border-radius:4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;font-family:var(--fb);transition:all .2s}
+.btn-dl.primary{background:var(--v);color:#fff}.btn-dl.primary:hover{background:var(--v2)}
+.btn-dl.secondary{background:transparent;border:1.5px solid var(--v);color:var(--v)}.btn-dl.secondary:hover{background:var(--v);color:#fff}
+
+/* SPINNER OVERLAY */
+.spinner-ov{position:fixed;inset:0;background:rgba(26,61,31,.95);z-index:999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.spinner-ov.on{display:flex}
+.spinner{width:42px;height:42px;border:3px solid rgba(76,203,90,.2);border-top-color:var(--lima);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner-title{font-family:var(--ff);font-size:24px;font-weight:900;color:#fff;text-align:center}
+.spinner-title em{color:var(--lima);font-style:italic}
+.spinner-sub{font-size:12px;color:rgba(255,255,255,.5);text-align:center;max-width:300px;line-height:1.6}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  .panel-left{height:auto;position:static;border-right:none;border-bottom:1px solid var(--gc)}
+  .panel-right{height:auto}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="logo">
+    <div class="lm"><div class="lm-r">R</div><div class="lm-s">SDR</div></div>
+    <div class="lt">Salud Dental Rural<span>Studio · Generador de Dossieres</span></div>
+  </div>
+  <div class="badge">v1.0</div>
+</nav>
+
+<div class="app">
+
+  <!-- PANEL FORMULARIO -->
+  <div class="panel-left">
+    <div class="form-inner">
+      <div class="form-title">Nuevo dossier</div>
+      <div class="form-sub">Rellena los datos. La IA genera el dossier completo personalizado para esta entidad.</div>
+
+      <!-- DESTINATARIO -->
+      <div class="section">
+        <div class="section-head"><div class="section-num">1</div><div class="section-title">Destinatario</div></div>
+        <div class="section-body">
+          <div class="frow">
+            <div>
+              <label class="flabel">Entidad *</label>
+              <input class="fi" id="entidad" placeholder="Ej: Diputación de Zamora">
+            </div>
+            <div>
+              <label class="flabel">Provincia *</label>
+              <input class="fi" id="provincia" placeholder="Ej: Zamora">
+            </div>
+          </div>
+          <label class="flabel">Persona de contacto</label>
+          <input class="fi" id="contacto" placeholder="Ej: Presidenta, Área de Bienestar Social">
+        </div>
+      </div>
+
+      <!-- CONTEXTO -->
+      <div class="section">
+        <div class="section-head"><div class="section-num">2</div><div class="section-title">Contexto adicional</div></div>
+        <div class="section-body">
+          <textarea class="fta" id="extra" placeholder="Ej: Ya tienen programa Crecemos. Quieren fijar población. Hay fondos LEADER disponibles. Muchos municipios con menos de 100 hab..."></textarea>
+        </div>
+      </div>
+
+      <!-- PRESUPUESTO -->
+      <div class="section">
+        <div class="section-head"><div class="section-num">3</div><div class="section-title">Presupuesto</div></div>
+        <div class="section-body">
+          <div class="budget">
+            <div style="font-size:18px">💶</div>
+            <div style="flex:1">
+              <div class="budget-label">Inversión orientativa anual</div>
+              <input class="budget-input" id="presupuesto" placeholder="Ej: 180.000 €">
+              <div class="budget-hint">El único dato que decides tú</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTÓN -->
+      <button class="btn-gen lima" id="btn-gen" onclick="generarDossier()">✦ Generar dossier con IA</button>
+
+      <!-- LOG -->
+      <div id="log-area" class="log-area" style="display:none"></div>
+      <div id="prog-wrap" style="display:none;margin-top:10px"><div class="prog"><div class="pbar" id="prog-bar"></div></div></div>
+
+      <!-- DESCARGA (oculto hasta que se genera) -->
+      <div id="actions" class="actions" style="display:none;margin-top:12px">
+        <button class="btn-dl primary" onclick="descargarHTML()">⬇ Descargar HTML</button>
+        <button class="btn-dl secondary" onclick="imprimirPDF()">🖨 Imprimir / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL PREVIEW -->
+  <div class="panel-right">
+    <div class="preview-label">Vista previa del dossier</div>
+    <div id="preview-empty" class="preview-empty">
+      <div class="preview-empty-icon">R</div>
+      <div class="preview-empty-text">Rellena el formulario y pulsa "Generar dossier". La IA creará aquí el dossier completo personalizado para la entidad.</div>
+    </div>
+    <div id="preview-container" style="display:none">
+      <iframe id="preview-frame" style="width:100%;height:calc(100vh - 140px);border:none;border-radius:6px;box-shadow:0 4px 24px rgba(0,0,0,.1)"></iframe>
+    </div>
+  </div>
+
+</div>
+
+<!-- SPINNER -->
+<div class="spinner-ov" id="spinner">
+  <div class="lm" style="width:50px;height:50px"><div class="lm-r" style="font-size:20px">R</div></div>
+  <div class="spinner-title">Generando<br><em>el dossier</em></div>
+  <div class="spinner"></div>
+  <div class="spinner-sub" id="spinner-sub">Analizando el territorio...</div>
+</div>
+
+<script>
+let htmlGenerado = '';
+let datosGenerados = {};
+let entidadGenerada = '';
+
+function addLog(msg, done=false) {
+  const area = document.getElementById('log-area');
+  area.style.display = 'flex';
+  // quitar spinner del último
+  area.querySelectorAll('.log-dot:not([data-done])').forEach(d => d.style.animation = 'none');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  const dot = document.createElement('div');
+  dot.className = 'log-dot';
+  if (!done) dot.style.animation = 'blink .9s ease infinite';
+  else dot.dataset.done = '1';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  line.appendChild(dot);
+  line.appendChild(span);
+  area.appendChild(line);
+  area.scrollTop = area.scrollHeight;
+}
+
+function setBar(p) {
+  document.getElementById('prog-wrap').style.display = 'block';
+  document.getElementById('prog-bar').style.width = p + '%';
+}
+
+function setSub(t) {
+  document.getElementById('spinner-sub').textContent = t;
+}
+
+async function generarDossier() {
+  const entidad = document.getElementById('entidad').value.trim();
+  const provincia = document.getElementById('provincia').value.trim();
+  if (!entidad || !provincia) {
+    alert('Introduce la entidad y la provincia.');
+    return;
+  }
+
+  // Reset UI
+  document.getElementById('log-area').innerHTML = '';
+  document.getElementById('log-area').style.display = 'none';
+  document.getElementById('actions').style.display = 'none';
+  document.getElementById('preview-empty').style.display = 'none';
+  document.getElementById('preview-container').style.display = 'none';
+  document.getElementById('btn-gen').disabled = true;
+  document.getElementById('spinner').classList.add('on');
+  setSub('Conectando con la IA...');
+  setBar(5);
+
+  try {
+    const resp = await fetch('/api/generar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        entidad,
+        provincia,
+        contacto: document.getElementById('contacto').value.trim(),
+        extra: document.getElementById('extra').value.trim(),
+        presupuesto: document.getElementById('presupuesto').value.trim()
+      })
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let progress = 10;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const json = JSON.parse(line.slice(6));
+
+        if (json.tipo === 'log') {
+          addLog(json.msg);
+          progress = Math.min(progress + 20, 85);
+          setBar(progress);
+          setSub(json.msg);
+        } else if (json.tipo === 'resultado') {
+          htmlGenerado = json.html;
+          datosGenerados = json.datos;
+          entidadGenerada = json.entidad;
+          addLog('¡Dossier generado!', true);
+          setBar(100);
+        } else if (json.tipo === 'error') {
+          throw new Error(json.msg);
+        } else if (json.tipo === 'fin') {
+          // mostrar preview
+          document.getElementById('spinner').classList.remove('on');
+          document.getElementById('btn-gen').disabled = false;
+          mostrarPreview();
+        }
+      }
+    }
+  } catch (err) {
+    document.getElementById('spinner').classList.remove('on');
+    document.getElementById('btn-gen').disabled = false;
+    addLog('Error: ' + err.message, true);
+    alert('Error al generar: ' + err.message);
+  }
+}
+
+function mostrarPreview() {
+  document.getElementById('preview-container').style.display = 'block';
+  const frame = document.getElementById('preview-frame');
+  const blob = new Blob([htmlGenerado], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  frame.src = url;
+  document.getElementById('actions').style.display = 'flex';
+  // scroll al preview en móvil
+  document.getElementById('preview-container').scrollIntoView({ behavior: 'smooth' });
+}
+
+function descargarHTML() {
+  if (!htmlGenerado) return;
+  const nombre = entidadGenerada.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  const blob = new Blob([htmlGenerado], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `SDR_Dossier_${nombre}.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function imprimirPDF() {
+  if (!htmlGenerado) return;
+  const blob = new Blob([htmlGenerado], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  win.onload = () => {
+    setTimeout(() => win.print(), 500);
+  };
+}
+</script>
+</body>
+</html>
